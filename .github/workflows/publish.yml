@@ -1,27 +1,31 @@
 name: publish
-
+# Two rolling images, both rebuilt every Monday and on every push to main:
+#
+#   ghcr.io/bon5co/automem-railway:0.16           FROM ghcr.io/verygoodplugins/automem:0.16
+#       Upstream publishes a rolling `0.16` tag (AutoMem is 0.x, so its minor is the breaking line).
+#   ghcr.io/bon5co/automem-railway-falkordb:v4    FROM falkordb/falkordb:<newest v4.x.y>
+#       Upstream publishes no `v4` tag, so the build resolves the newest stable v4.x.y on Docker Hub
+#       and passes it in. `latest` upstream is the 6.0 engine, which cannot load a 4.x volume, and
+#       AutoMem documents staying on v4.x, so v4 is the line and 6.x is deliberately not followed.
+#
+# Both also push `:latest`. A new minor of AutoMem (0.17) or a new FalkorDB major is not followed:
+# that needs a human read of its changes.
 on:
+  schedule:
+    - cron: '0 3 * * 1'
   push:
     branches: [main]
   workflow_dispatch:
 
 jobs:
-  build:
+  automem:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    strategy:
-      matrix:
-        include:
-          - context: .
-            image: automem-railway
-            tag: 0.16.1
-          - context: falkordb
-            image: automem-railway-falkordb
-            tag: v4.20.4
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -29,8 +33,49 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: .
           push: true
+          pull: true
           tags: |
-            ghcr.io/bon5co/${{ matrix.image }}:${{ matrix.tag }}
-            ghcr.io/bon5co/${{ matrix.image }}:latest
+            ghcr.io/bon5co/automem-railway:0.16
+            ghcr.io/bon5co/automem-railway:latest
+
+  falkordb:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      LINE: "4"
+    steps:
+      - name: Resolve newest stable FalkorDB v${{ env.LINE }}.x.y
+        id: up
+        run: |
+          set -euo pipefail
+          url="https://hub.docker.com/v2/repositories/falkordb/falkordb/tags?name=v${LINE}.&page_size=100"
+          tags=""
+          while [ -n "$url" ] && [ "$url" != "null" ]; do
+            page=$(curl -fsS "$url")
+            tags="$tags $(echo "$page" | jq -r '.results[].name')"
+            url=$(echo "$page" | jq -r '.next')
+          done
+          newest=$(printf '%s\n' $tags | grep -E "^v${LINE}\.[0-9]+\.[0-9]+$" | sort -V | tail -1)
+          [ -n "$newest" ] || { echo "no v${LINE}.x.y tag for falkordb/falkordb on Docker Hub"; exit 1; }
+          echo "tag=$newest" >> "$GITHUB_OUTPUT"
+          echo "newest upstream: $newest"
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: falkordb
+          push: true
+          pull: true
+          build-args: FALKORDB_TAG=${{ steps.up.outputs.tag }}
+          tags: |
+            ghcr.io/bon5co/automem-railway-falkordb:v${{ env.LINE }}
+            ghcr.io/bon5co/automem-railway-falkordb:latest
