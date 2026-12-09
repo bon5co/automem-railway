@@ -11,8 +11,8 @@ Two images:
 
 | image | base | what the wrapper changes |
 |---|---|---|
-| `ghcr.io/bon5co/automem-railway:0.16.1` | `ghcr.io/verygoodplugins/automem:0.16.1` | bakes the `BAAI/bge-large-en-v1.5` embedding model into the image and pins `EMBEDDING_PROVIDER=local`, so a deploy with no hosted embedding key neither downloads 1.2 GB at every container start nor silently degrades to hash-based placeholder vectors; refuses to boot without `AUTOMEM_API_TOKEN` |
-| `ghcr.io/bon5co/automem-railway-falkordb:v4.20.4` | `falkordb/falkordb:v4.20.4` | appends `--requirepass "$FALKOR_PASSWORD"` so the generated password is actually enforced (upstream ignores the variable), disables the bundled Next.js graph browser, refuses to boot on an empty password |
+| `ghcr.io/bon5co/automem-railway:0.16` | `ghcr.io/verygoodplugins/automem:0.16` (rolling) | bakes the `BAAI/bge-large-en-v1.5` embedding model into the image and pins `EMBEDDING_PROVIDER=local`, so a deploy with no hosted embedding key neither downloads 1.2 GB at every container start nor silently degrades to hash-based placeholder vectors; refuses to boot without `AUTOMEM_API_TOKEN` |
+| `ghcr.io/bon5co/automem-railway-falkordb:v4` | newest stable `falkordb/falkordb:v4.x.y`, resolved weekly by CI (upstream has no `v4` tag; its `latest` is the 6.0 engine, which cannot load a 4.x volume, so this stays on v4) | appends `--requirepass "$FALKOR_PASSWORD"` so the generated password is actually enforced (upstream ignores the variable), disables the bundled Next.js graph browser, refuses to boot on an empty password |
 
 ## Why
 

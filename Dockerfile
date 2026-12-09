@@ -17,7 +17,8 @@
 # This image bakes the model into the image (outside any volume mount, because
 # a Railway volume is a bind mount that hides image-built files) and pins
 # EMBEDDING_PROVIDER=local, which raises instead of falling through.
-FROM ghcr.io/verygoodplugins/automem:0.16.1
+# upstream: verygoodplugins/automem
+FROM ghcr.io/verygoodplugins/automem:0.16
 
 ENV AUTOMEM_MODELS_DIR=/opt/automem/models \
     EMBEDDING_PROVIDER=local \
